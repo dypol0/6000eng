@@ -1,0 +1,1030 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>高中 6000 單字記憶卡</title>
+<meta name="description" content="以深綠與米灰柔和配色打造的開源高中 6000 單字抽牌記憶卡，支援抽牌翻面、例句與中文翻譯，以及不熟悉單字收藏。">
+
+<!-- 社群分享預覽（LINE、Facebook、Discord 等） -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="高中 6000 單字記憶卡">
+<meta property="og:description" content="開源高中 6000 單字抽牌記憶卡，支援正反面翻轉、例句與中文翻譯，以及不熟悉單字收藏。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          bg: 'var(--bg)',
+          surface: 'var(--surface)',
+          surface2: 'var(--surface2)',
+          fg: 'var(--fg)',
+          muted: 'var(--muted)',
+          line: 'var(--line)',
+          accent: 'var(--accent)',
+          'accent-fg': 'var(--accent-fg)'
+        },
+        fontFamily: {
+          display: ['Space Grotesk', 'Noto Sans TC', 'system-ui', 'sans-serif'],
+          body: ['Inter', 'Noto Sans TC', 'system-ui', 'sans-serif']
+        }
+      }
+    }
+  };
+</script>
+<style>
+  /* Layout concept: one centered column. Header, a compact filter panel, then the card stage as the main event, footer last.
+     Palette: deep forest green + warm beige-gray. The card front is beige, the back flips to green. */
+  :root {
+    --bg: #E8E5DB;
+    --surface: #F3F1EA;
+    --surface2: #DAD6CA;
+    --fg: #1C2822;
+    --muted: #5A665E;
+    --line: #C9C4B6;
+    --accent: #1E4D38;
+    --accent-fg: #F3F1EA;
+    --hl: #CFE3D5;
+    --mark-fg: #143626;
+    --back-bg: #1E4D38;
+    --back-fg: #F1EFE6;
+    --danger: #8A3A2E;
+    --shadow: rgba(28, 40, 34, .35);
+    --f-display: 'Space Grotesk', 'Noto Sans TC', system-ui, sans-serif;
+    --f-body: 'Inter', 'Noto Sans TC', system-ui, -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #101713;
+      --surface: #18221C;
+      --surface2: #222F27;
+      --fg: #E6E3D8;
+      --muted: #9BA8A0;
+      --line: #2E3D34;
+      --accent: #74C29B;
+      --accent-fg: #0E1A13;
+      --hl: #2B5441;
+      --mark-fg: #D9F2E3;
+      --back-bg: #21493A;
+      --back-fg: #EAF2EC;
+      --danger: #E08A7B;
+      --shadow: rgba(0, 0, 0, .6);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #101713;
+    --surface: #18221C;
+    --surface2: #222F27;
+    --fg: #E6E3D8;
+    --muted: #9BA8A0;
+    --line: #2E3D34;
+    --accent: #74C29B;
+    --accent-fg: #0E1A13;
+    --hl: #2B5441;
+    --mark-fg: #D9F2E3;
+    --back-bg: #21493A;
+    --back-fg: #EAF2EC;
+    --danger: #E08A7B;
+    --shadow: rgba(0, 0, 0, .6);
+    color-scheme: dark;
+  }
+
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--f-body);
+    font-size: 16px;
+    line-height: 1.5;
+  }
+  [hidden] { display: none !important; }
+  button { font-family: inherit; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .page {
+    max-width: 44rem;
+    margin: 0 auto;
+    padding-block: 1.25rem 2rem;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 1rem;
+  }
+
+  /* Segmented controls */
+  .seg { display: inline-flex; background: var(--surface2); border-radius: 12px; padding: 3px; gap: 2px; max-width: 100%; }
+  .seg button {
+    border: 0; background: transparent; color: var(--muted);
+    padding: .45rem .85rem; border-radius: 9px; font-size: .875rem; font-weight: 500; min-height: 36px;
+    white-space: nowrap;
+  }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+
+  /* Chips */
+  .chip-row { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .chip {
+    border: 1px solid var(--line); background: transparent; color: var(--fg);
+    border-radius: 999px; padding: .3rem .75rem; font-size: .875rem; min-height: 36px;
+    display: inline-flex; align-items: center; gap: .3rem;
+  }
+  .chip .n { font-size: .7rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+  .chip[aria-pressed="true"] .n { color: inherit; opacity: .8; }
+  .chip.dim { opacity: .5; }
+  .letter-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: .4rem; }
+  .letter-grid .chip { justify-content: center; border-radius: 10px; padding: .3rem .2rem; }
+
+  .hint { font-size: .8125rem; color: var(--muted); margin: .75rem 0 0; }
+  .hint b { color: var(--fg); font-family: var(--f-display); }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+    border-radius: 12px; padding: .7rem 1.25rem; font-weight: 600; font-size: 1rem; min-height: 48px;
+    border: 1px solid var(--line); background: var(--surface); color: var(--fg);
+  }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+  .btn-collect[aria-pressed="true"] { background: var(--hl); border-color: var(--accent); color: var(--mark-fg); }
+  .btn-collect.is-off { visibility: hidden; }
+  .btn-danger { color: var(--danger); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn-sm { min-height: 40px; padding: .45rem .9rem; font-size: .875rem; border-radius: 10px; }
+  .icon-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--fg);
+  }
+  .pill {
+    display: inline-block; min-width: 1.4rem; text-align: center; padding: 0 .4rem;
+    border-radius: 999px; background: var(--accent); color: var(--accent-fg);
+    font-size: .75rem; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.4rem;
+  }
+
+  /* Stage and deck */
+  .stage { min-height: 24rem; }
+  .deck { position: relative; width: min(260px, 70%); height: 150px; margin: 0 auto 1.5rem; }
+  .deck span {
+    position: absolute; inset: 0; border-radius: 18px; border: 1px solid var(--line);
+    background: var(--surface); box-shadow: 0 10px 24px -16px var(--shadow);
+  }
+  .deck span:nth-child(1) { transform: rotate(-7deg) translate(-10px, 6px); background: var(--surface2); }
+  .deck span:nth-child(2) { transform: rotate(4deg) translate(8px, 3px); }
+  .deck span:nth-child(3) {
+    display: flex; align-items: center; justify-content: center;
+    background: var(--back-bg); color: var(--back-fg); border-color: transparent;
+    font-family: var(--f-display); font-weight: 700; font-size: 2.5rem; letter-spacing: .02em;
+  }
+
+  /* Card */
+  .scene { perspective: 1400px; }
+  .scene.dealing { animation: deal .55s cubic-bezier(.2, .8, .2, 1); }
+  @keyframes deal {
+    from { opacity: 0; transform: translate(48px, -36px) rotate(7deg) scale(.9); }
+    to   { opacity: 1; transform: none; }
+  }
+  .card {
+    position: relative; width: 100%; height: clamp(250px, 62vw, 340px);
+    transform-style: preserve-3d;
+    transition: transform .6s cubic-bezier(.2, .7, .2, 1);
+    cursor: pointer; border-radius: 22px; -webkit-tap-highlight-color: transparent;
+  }
+  .card.flipped { transform: rotateY(180deg); }
+  .face {
+    position: absolute; inset: 0; border-radius: 22px;
+    backface-visibility: hidden; -webkit-backface-visibility: hidden;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 1.5rem 1.25rem; text-align: center;
+    box-shadow: 0 22px 40px -26px var(--shadow);
+  }
+  .front { background: var(--surface); border: 1px solid var(--line); color: var(--fg); }
+  .back { background: var(--back-bg); color: var(--back-fg); transform: rotateY(180deg); }
+  .tag {
+    position: absolute; top: 1rem; left: 1.1rem; font-size: .75rem; font-weight: 600; letter-spacing: .06em;
+    color: var(--muted); text-transform: uppercase;
+  }
+  .speak {
+    position: absolute; top: .7rem; right: .7rem; width: 44px; height: 44px; border-radius: 12px;
+    border: 1px solid var(--line); background: transparent; color: var(--accent);
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .word {
+    font-family: var(--f-display); font-weight: 600; letter-spacing: -.01em; line-height: 1.05;
+    overflow-wrap: anywhere; max-width: 100%;
+  }
+  .word.s-xl { font-size: clamp(2.75rem, 12vw, 4.5rem); }
+  .word.s-lg { font-size: clamp(2.25rem, 9.5vw, 3.5rem); }
+  .word.s-md { font-size: clamp(1.75rem, 7.5vw, 2.6rem); }
+  .word mark { background: var(--hl); color: var(--mark-fg); border-radius: 6px; padding: 0 .08em; }
+  .pos {
+    margin-top: .9rem; font-size: 1.05rem; color: var(--muted);
+    font-family: var(--f-display); font-style: italic;
+  }
+  .flip-hint { position: absolute; bottom: .9rem; left: 0; right: 0; font-size: .75rem; opacity: .7; }
+  .front .flip-hint { color: var(--muted); }
+  .back-top { font-size: .95rem; opacity: .8; font-family: var(--f-display); margin-bottom: .9rem; overflow-wrap: anywhere; }
+  .meaning {
+    font-size: clamp(1.6rem, 7vw, 2.5rem); font-weight: 700; line-height: 1.3; text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+
+  .back { overflow-y: auto; justify-content: safe center; padding-bottom: 2.6rem; }
+  .example {
+    margin-top: 1rem; padding-top: .8rem; max-width: 30rem; width: 100%;
+    border-top: 1px solid color-mix(in srgb, var(--back-fg) 28%, transparent);
+  }
+  .example p { margin: 0; overflow-wrap: anywhere; }
+  .ex-en { font-size: .95rem; line-height: 1.5; opacity: .88; font-style: italic; }
+  .ex-zh { font-size: .875rem; line-height: 1.5; opacity: .7; margin-top: .25rem !important; }
+
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; margin-top: 1.25rem; }
+  @media (max-width: 480px) { .actions { grid-template-columns: 1fr; } }
+
+  .notice { text-align: center; color: var(--muted); font-size: .9375rem; padding: 1rem .5rem 0; }
+
+  /* Status */
+  .spinner {
+    width: 32px; height: 32px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--accent);
+    animation: spin .8s linear infinite; margin: 0 auto .75rem;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Collection dialog */
+  .overlay {
+    position: fixed; inset: 0; z-index: 50; background: rgba(10, 16, 12, .55);
+    display: flex; align-items: flex-end; justify-content: center;
+    padding: 0 max(0px, env(safe-area-inset-right, 0px)) 0 max(0px, env(safe-area-inset-left, 0px));
+  }
+  @media (min-width: 640px) { .overlay { align-items: center; padding: 1rem; } }
+  .sheet {
+    background: var(--surface); color: var(--fg); width: 100%; max-width: 34rem; max-height: 86vh;
+    border: 1px solid var(--line); border-radius: 20px 20px 0 0; display: flex; flex-direction: column;
+    padding: 1.1rem 1.1rem calc(1.1rem + env(safe-area-inset-bottom, 0px));
+  }
+  @media (min-width: 640px) { .sheet { border-radius: 20px; padding-bottom: 1.1rem; } }
+  .coll-list { list-style: none; margin: 1rem 0 0; padding: 0; overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: .5rem; }
+  .coll-item {
+    display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+    border: 1px solid var(--line); border-radius: 12px; padding: .6rem .8rem; background: var(--bg);
+  }
+  .coll-item .w { font-family: var(--f-display); font-weight: 600; font-size: 1.05rem; overflow-wrap: anywhere; }
+  .coll-item .w i { font-weight: 400; color: var(--muted); margin-left: .35rem; font-size: .875rem; }
+  .coll-item .m { color: var(--muted); font-size: .875rem; overflow-wrap: anywhere; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .card { transition: none; }
+    .scene.dealing { animation: none; }
+    .spinner { animation-duration: 2s; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="flex items-start justify-between gap-3">
+    <div class="min-w-0">
+      <h1 class="font-display text-2xl sm:text-3xl font-semibold tracking-tight m-0">高中 6000 單字</h1>
+      <p class="text-muted text-sm mt-1 mb-0">抽一張、翻一翻，把不熟的單字收起來複習。</p>
+      <p id="dataNote" class="text-muted text-xs mt-1 mb-0" hidden></p>
+    </div>
+    <div class="flex items-center gap-2 shrink-0">
+      <button id="btnCollection" type="button" class="btn btn-sm" aria-haspopup="dialog">
+        不熟悉 <span id="collCount" class="pill">0</span>
+      </button>
+      <button id="btnTheme" type="button" class="icon-btn" aria-label="切換深色模式">
+        <svg id="iconMoon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        <svg id="iconSun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div id="status" class="notice" role="status" aria-live="polite"></div>
+
+  <main id="main" class="mt-5" hidden>
+
+    <section class="panel" aria-label="篩選">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="seg" id="modeSeg" role="group" aria-label="分類方式">
+          <button type="button" data-mode="level" aria-pressed="true">依級別</button>
+          <button type="button" data-mode="prefix" aria-pressed="false">依字首</button>
+          <button type="button" data-mode="letter" aria-pressed="false">依 A-Z</button>
+        </div>
+        <div class="seg" id="poolSeg" role="group" aria-label="抽牌範圍">
+          <button type="button" data-pool="all" aria-pressed="true">全部單字</button>
+          <button type="button" data-pool="unfamiliar" aria-pressed="false" id="poolUnfamiliar">只抽不熟悉的</button>
+        </div>
+      </div>
+      <div id="filterBody" class="mt-4"></div>
+      <p id="stats" class="hint" style="margin-top:1rem;"></p>
+    </section>
+
+    <section class="stage mt-6" aria-label="抽牌區">
+
+      <div id="startView" class="text-center pt-4">
+        <div class="deck" aria-hidden="true"><span></span><span></span><span>6000</span></div>
+        <button id="btnStart" type="button" class="btn btn-primary" style="min-height:56px;padding-inline:2rem;font-size:1.125rem;">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>
+          開始抽牌
+        </button>
+        <p class="text-muted text-sm mt-3 mb-0">從目前範圍隨機抽出一張單字卡</p>
+      </div>
+
+      <div id="cardView" hidden>
+        <div class="scene" id="scene">
+          <div id="card" class="card" role="button" tabindex="0" aria-label="單字卡，按一下翻面">
+            <div class="face front" id="faceFront">
+              <span class="tag" id="lvTag"></span>
+              <button type="button" id="btnSpeak" class="speak" aria-label="播放發音">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+              </button>
+              <div id="wordEl" class="word s-xl"></div>
+              <div id="posEl" class="pos"></div>
+              <span class="flip-hint">點一下翻面</span>
+            </div>
+            <div class="face back" id="faceBack">
+              <div class="back-top"><span id="bWord"></span> <span id="bPos"></span></div>
+              <div id="meaningEl" class="meaning"></div>
+              <div id="exampleBox" class="example" hidden>
+                <p id="exEn" class="ex-en"></p>
+                <p id="exZh" class="ex-zh"></p>
+              </div>
+              <span class="flip-hint">再點一下翻回正面</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button id="btnCollect" type="button" class="btn btn-collect is-off" aria-pressed="false">
+            <svg id="bmIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/></svg>
+            <span id="collectLabel">收集到不熟悉單字</span>
+          </button>
+          <button id="btnNext" type="button" class="btn btn-primary">
+            抽下一張
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </button>
+        </div>
+        <p class="notice" style="padding-top:.9rem;">快捷鍵：<kbd>Space</kbd> 翻面　<kbd>Enter</kbd> / <kbd>→</kbd> 抽下一張</p>
+      </div>
+
+      <p id="emptyMsg" class="notice" role="status" hidden></p>
+    </section>
+  </main>
+
+  <footer class="text-center text-sm opacity-75 py-6 px-4 mt-10" style="border-top:1px solid var(--line);">
+    <p>本專案程式碼採 MIT License 開源釋出，致力於降低學習門檻，歡迎自由使用與分享。</p>
+    <p class="mt-1 text-xs">
+      單字資料參考大考中心高中英文參考詞彙表，並取自王介立醫師於 Facebook 公開整理之詞彙表（2024/12/18 發布），僅供學習輔助使用。
+    </p>
+  </footer>
+</div>
+
+<div id="modal" class="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="sheet">
+    <div class="flex items-start justify-between gap-3">
+      <div class="min-w-0">
+        <h2 id="modalTitle" class="font-display text-xl font-semibold m-0">不熟悉的單字</h2>
+        <p id="modalSub" class="text-muted text-sm mt-1 mb-0"></p>
+      </div>
+      <button id="btnCloseModal" type="button" class="icon-btn" aria-label="關閉">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="flex flex-wrap gap-2 mt-4">
+      <button id="btnReview" type="button" class="btn btn-primary btn-sm">一鍵抽複習</button>
+      <button id="btnClear" type="button" class="btn btn-danger btn-sm">清除全部</button>
+    </div>
+    <p id="storageWarn" class="hint" style="color:var(--danger);" hidden>此瀏覽器目前無法寫入本機儲存空間，重新整理後收藏會消失。</p>
+    <ul id="collList" class="coll-list"></ul>
+  </div>
+</div>
+
+<script>
+// ==================== 上線設定 ====================
+// false：使用下方內建的 12 筆範例單字（預覽用）。
+// true ：改讀與 index.html 同一個資料夾的 words.json（正式 6000 單字）。
+const USE_EXTERNAL_JSON = true;
+// ==================================================
+
+const SAMPLE_WORDS = [
+  { id: 1, word: "abandon", pos: "v.", meaning: "放棄；遺棄", level: 2,
+    example: "He decided to abandon his plan.", exampleMeaning: "他決定放棄他的計畫。" },
+  { id: 2, word: "abnormal", pos: "adj.", meaning: "反常的；異常的", level: 4,
+    example: "The doctor found an abnormal result in the test.", exampleMeaning: "醫生在檢查中發現異常的結果。" },
+  { id: 3, word: "predict", pos: "v.", meaning: "預測；預言", level: 3,
+    example: "No one can predict the weather exactly.", exampleMeaning: "沒有人能準確預測天氣。" },
+  { id: 4, word: "prevent", pos: "v.", meaning: "預防；阻止", level: 3,
+    example: "Washing your hands helps prevent illness.", exampleMeaning: "洗手有助於預防疾病。" },
+  { id: 5, word: "recover", pos: "v.", meaning: "恢復；痊癒", level: 3,
+    example: "It took him a month to recover from the surgery.", exampleMeaning: "他花了一個月才從手術中康復。" },
+  { id: 6, word: "review", pos: "v./n.", meaning: "複習；評論", level: 2,
+    example: "Let's review the lesson before the exam.", exampleMeaning: "考試前我們來複習這一課吧。" },
+  { id: 7, word: "unfair", pos: "adj.", meaning: "不公平的", level: 1,
+    example: "It is unfair to blame him for the mistake.", exampleMeaning: "為這個錯誤怪他並不公平。" },
+  { id: 8, word: "unusual", pos: "adj.", meaning: "不尋常的；罕見的", level: 2,
+    example: "It is unusual for her to be late.", exampleMeaning: "她遲到是很不尋常的事。" },
+  { id: 9, word: "transform", pos: "v.", meaning: "使轉變；改造", level: 5,
+    example: "The city plans to transform the old factory into a museum.", exampleMeaning: "市政府計畫把舊工廠改造成博物館。" },
+  { id: 10, word: "transport", pos: "v./n.", meaning: "運輸；交通工具", level: 2,
+    example: "Buses are the main way to transport students to school.", exampleMeaning: "公車是接送學生上學的主要方式。" },
+  { id: 11, word: "submit", pos: "v.", meaning: "提交；屈服", level: 4,
+    example: "Please submit your report by Friday.", exampleMeaning: "請在星期五前提交你的報告。" },
+  { id: 12, word: "subsequent", pos: "adj.", meaning: "隨後的；後來的", level: 6,
+    example: "Subsequent events proved him right.", exampleMeaning: "後續發生的事證明他是對的。" }
+];
+
+const PREFIXES = [
+  { p: 'ab',    zh: '離開；脫離' },
+  { p: 'anti',  zh: '反對；抗' },
+  { p: 'auto',  zh: '自己；自動' },
+  { p: 'bi',    zh: '二；雙' },
+  { p: 'con',   zh: '共同；一起' },
+  { p: 'de',    zh: '向下；去除' },
+  { p: 'dis',   zh: '否定；分離' },
+  { p: 'en',    zh: '使；進入' },
+  { p: 'ex',    zh: '向外；前任' },
+  { p: 'inter', zh: '之間；互相' },
+  { p: 'mis',   zh: '錯誤地' },
+  { p: 'non',   zh: '非；無' },
+  { p: 'out',   zh: '超越；向外' },
+  { p: 'over',  zh: '過度；在上' },
+  { p: 'pre',   zh: '預先；在前' },
+  { p: 're',    zh: '再；回' },
+  { p: 'sub',   zh: '在下；次要' },
+  { p: 'trans', zh: '跨越；轉變' },
+  { p: 'un',    zh: '不；相反' },
+  { p: 'under', zh: '在下；不足' }
+];
+
+const LS_COLLECT = 'hs6000.unfamiliar.v1';
+const LS_THEME = 'hs6000.theme';
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+
+const state = {
+  words: [],
+  byId: new Map(),
+  counts: { level: {}, prefix: {}, letter: {} },
+  mode: 'level',
+  pool: 'all',
+  levels: new Set(),
+  prefix: null,
+  letter: null,
+  current: null,
+  flipped: false,
+  lastId: null,
+  drawn: 0
+};
+let collected = new Set();
+let storageOk = true;
+
+const $ = (sel, root) => (root || document).querySelector(sel);
+const el = {
+  status: $('#status'), main: $('#main'), dataNote: $('#dataNote'),
+  filterBody: $('#filterBody'), stats: $('#stats'), poolUnfamiliar: $('#poolUnfamiliar'),
+  startView: $('#startView'), cardView: $('#cardView'), emptyMsg: $('#emptyMsg'),
+  scene: $('#scene'), card: $('#card'), faceFront: $('#faceFront'), faceBack: $('#faceBack'),
+  lvTag: $('#lvTag'), word: $('#wordEl'), pos: $('#posEl'), bWord: $('#bWord'), bPos: $('#bPos'), meaning: $('#meaningEl'),
+  exampleBox: $('#exampleBox'), exEn: $('#exEn'), exZh: $('#exZh'),
+  btnSpeak: $('#btnSpeak'), btnCollect: $('#btnCollect'), collectLabel: $('#collectLabel'), bmIcon: $('#bmIcon'),
+  collCount: $('#collCount'), modal: $('#modal'), modalSub: $('#modalSub'), collList: $('#collList'),
+  btnReview: $('#btnReview'), btnClear: $('#btnClear'), storageWarn: $('#storageWarn')
+};
+
+/* ---------- 本機儲存 ---------- */
+function loadCollected() {
+  try {
+    const raw = localStorage.getItem(LS_COLLECT);
+    const arr = raw ? JSON.parse(raw) : [];
+    collected = new Set(Array.isArray(arr) ? arr : []);
+  } catch (e) {
+    collected = new Set();
+  }
+  try {
+    localStorage.setItem('hs6000.probe', '1');
+    localStorage.removeItem('hs6000.probe');
+    storageOk = true;
+  } catch (e) {
+    storageOk = false;
+  }
+}
+function saveCollected() {
+  try { localStorage.setItem(LS_COLLECT, JSON.stringify([...collected])); }
+  catch (e) { storageOk = false; }
+}
+function collectedWords() {
+  // 最近收錄的排在前面；忽略目前資料庫裡已不存在的 id
+  return [...collected].reverse().map(id => state.byId.get(id)).filter(Boolean);
+}
+
+/* ---------- 資料載入與容錯 ---------- */
+function normalize(raw) {
+  const list = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.words) ? raw.words : null);
+  if (!list) throw new Error('words.json 的格式不正確：最外層必須是陣列（[ { "word": ... }, ... ]）。');
+  const used = new Set();
+  const out = [];
+  let skipped = 0;
+  list.forEach((item, index) => {
+    if (!item || typeof item !== 'object' || typeof item.word !== 'string' || !item.word.trim()) { skipped++; return; }
+    const hasId = item.id !== undefined && item.id !== null && item.id !== '' && Number.isFinite(Number(item.id));
+    let id = hasId ? Number(item.id) : index + 1;
+    while (used.has(id)) id += 100000;
+    used.add(id);
+    const lv = Math.round(Number(item.level));
+    const word = item.word.trim();
+    out.push({
+      id,
+      word,
+      lc: word.toLowerCase(),
+      pos: (typeof item.pos === 'string' && item.pos.trim()) ? item.pos.trim() : '—',
+      meaning: (typeof item.meaning === 'string' && item.meaning.trim()) ? item.meaning.trim() : '（尚無中文解釋）',
+      level: (lv >= 1 && lv <= 6) ? lv : 3,
+      example: (typeof item.example === 'string') ? item.example.trim() : '',
+      exampleMeaning: (typeof item.exampleMeaning === 'string') ? item.exampleMeaning.trim() : ''
+    });
+  });
+  if (!out.length) throw new Error('words.json 裡沒有可用的單字。每筆資料至少需要 "word" 欄位。');
+  return { words: out, skipped };
+}
+
+async function loadWords() {
+  if (!USE_EXTERNAL_JSON) return normalize(SAMPLE_WORDS);
+  let res;
+  try {
+    res = await fetch('./words.json', { cache: 'no-cache' });
+  } catch (e) {
+    throw new Error('無法連線讀取 words.json。若你是直接用 file:// 開啟網頁，瀏覽器會擋住讀檔，請改用本機伺服器（例如 python3 -m http.server）或部署到網站空間。');
+  }
+  if (!res.ok) throw new Error('找不到 words.json（HTTP ' + res.status + '）。請確認它和 index.html 放在同一個資料夾。');
+  let data;
+  try { data = await res.json(); }
+  catch (e) { throw new Error('words.json 不是有效的 JSON，請檢查逗號、引號與括號是否完整。'); }
+  return normalize(data);
+}
+
+function buildIndex() {
+  state.byId = new Map(state.words.map(w => [w.id, w]));
+  const c = { level: {}, prefix: {}, letter: {} };
+  for (let l = 1; l <= 6; l++) c.level[l] = 0;
+  PREFIXES.forEach(x => { c.prefix[x.p] = 0; });
+  LETTERS.forEach(x => { c.letter[x] = 0; });
+  state.words.forEach(w => {
+    c.level[w.level]++;
+    PREFIXES.forEach(x => { if (w.lc.startsWith(x.p)) c.prefix[x.p]++; });
+    const L = w.word[0].toUpperCase();
+    if (c.letter[L] !== undefined) c.letter[L]++;
+  });
+  state.counts = c;
+}
+
+/* ---------- 篩選 ---------- */
+function matchesScope(w) {
+  if (state.mode === 'level') return state.levels.size === 0 || state.levels.has(w.level);
+  if (state.mode === 'prefix') return !state.prefix || w.lc.startsWith(state.prefix);
+  return !state.letter || w.word[0].toUpperCase() === state.letter;
+}
+function scopeWords() { return state.words.filter(matchesScope); }
+function getPool() {
+  const scope = scopeWords();
+  return state.pool === 'unfamiliar' ? scope.filter(w => collected.has(w.id)) : scope;
+}
+
+function mkChip(label, data, pressed, count) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'chip' + (count === 0 ? ' dim' : '');
+  b.setAttribute('aria-pressed', String(pressed));
+  Object.keys(data).forEach(k => { b.dataset[k] = data[k]; });
+  const t = document.createElement('span');
+  t.textContent = label;
+  b.append(t);
+  if (typeof count === 'number') {
+    const n = document.createElement('span');
+    n.className = 'n';
+    n.textContent = count;
+    b.append(n);
+  }
+  return b;
+}
+function mkHint(html) {
+  const p = document.createElement('p');
+  p.className = 'hint';
+  p.setAttribute('aria-live', 'polite');
+  p.innerHTML = html;
+  return p;
+}
+
+function renderFilterBody() {
+  const body = el.filterBody;
+  body.textContent = '';
+  const c = state.counts;
+  if (state.mode === 'level') {
+    const row = document.createElement('div');
+    row.className = 'chip-row';
+    row.append(mkChip('全部級別', { all: 'level' }, state.levels.size === 0, state.words.length));
+    for (let l = 1; l <= 6; l++) row.append(mkChip('Level ' + l, { level: l }, state.levels.has(l), c.level[l]));
+    body.append(row, mkHint('大考中心 Level 1–6，可複選。'));
+  } else if (state.mode === 'prefix') {
+    const row = document.createElement('div');
+    row.className = 'chip-row';
+    PREFIXES.forEach(x => row.append(mkChip(x.p + '-', { prefix: x.p }, state.prefix === x.p, c.prefix[x.p])));
+    body.append(row);
+    if (state.prefix) {
+      const info = PREFIXES.find(x => x.p === state.prefix);
+      body.append(mkHint('<b>' + info.p + '-</b>：' + info.zh + '　範圍內 ' + c.prefix[info.p] + ' 字'));
+    } else {
+      body.append(mkHint('點選字首，只抽出以該字首開頭的單字；再點一次取消。'));
+    }
+  } else {
+    const grid = document.createElement('div');
+    grid.className = 'letter-grid';
+    LETTERS.forEach(L => grid.append(mkChip(L, { letter: L }, state.letter === L, c.letter[L])));
+    body.append(grid, mkHint(state.letter ? '只抽出 <b>' + state.letter + '</b> 開頭的單字；再點一次取消。' : '點選字母，只抽出該字母開頭的單字。'));
+  }
+}
+
+function renderStats() {
+  const scope = scopeWords().length;
+  const mine = collectedWords().length;
+  const inScopeMine = scopeWords().filter(w => collected.has(w.id)).length;
+  el.stats.innerHTML = '目前範圍 <b>' + scope + '</b> 字　·　不熟悉單字 <b>' + mine + '</b> 字　·　本次已抽 <b>' + state.drawn + '</b> 張';
+  el.poolUnfamiliar.textContent = '只抽不熟悉的 (' + inScopeMine + ')';
+}
+function renderSegs() {
+  document.querySelectorAll('#modeSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === state.mode)));
+  document.querySelectorAll('#poolSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pool === state.pool)));
+}
+function renderCount() { el.collCount.textContent = collectedWords().length; }
+function refreshUI() {
+  renderSegs();
+  renderFilterBody();
+  renderStats();
+  renderCount();
+  renderCollectBtn();
+}
+
+/* ---------- 抽牌與翻轉 ---------- */
+function setWordEl(w) {
+  const node = el.word;
+  node.textContent = '';
+  node.className = 'word ' + (w.word.length <= 8 ? 's-xl' : w.word.length <= 12 ? 's-lg' : 's-md');
+  const p = state.mode === 'prefix' ? state.prefix : null;
+  if (p && w.lc.startsWith(p)) {
+    const m = document.createElement('mark');
+    m.textContent = w.word.slice(0, p.length);
+    node.append(m, document.createTextNode(w.word.slice(p.length)));
+  } else {
+    node.textContent = w.word;
+  }
+}
+
+function showEmpty() {
+  let msg = '目前範圍裡沒有單字，請換一個分類或取消篩選。';
+  if (state.pool === 'unfamiliar') {
+    msg = scopeWords().length
+      ? '這個範圍裡還沒有收錄不熟悉的單字。翻開卡片後按「收集到不熟悉單字」就會出現在這裡。'
+      : msg;
+  }
+  el.emptyMsg.textContent = msg;
+  el.emptyMsg.hidden = false;
+}
+
+function draw() {
+  const pool = getPool();
+  if (!pool.length) { showEmpty(); return; }
+  el.emptyMsg.hidden = true;
+  let pick = pool[0];
+  if (pool.length > 1) {
+    do { pick = pool[Math.floor(Math.random() * pool.length)]; } while (pick.id === state.lastId);
+  }
+  // 先不加動畫地翻回正面，再換內容
+  el.card.style.transition = 'none';
+  el.card.classList.remove('flipped');
+  void el.card.offsetWidth;
+  el.card.style.transition = '';
+  state.flipped = false;
+  state.current = pick;
+  state.lastId = pick.id;
+  state.drawn++;
+
+  el.lvTag.textContent = 'Level ' + pick.level;
+  setWordEl(pick);
+  el.pos.textContent = pick.pos;
+  el.bWord.textContent = pick.word;
+  el.bPos.textContent = pick.pos;
+  el.meaning.textContent = pick.meaning;
+  el.exEn.textContent = pick.example;
+  el.exZh.textContent = pick.exampleMeaning;
+  el.exZh.hidden = !pick.exampleMeaning;
+  el.exampleBox.hidden = !(pick.example || pick.exampleMeaning);
+  el.faceFront.setAttribute('aria-hidden', 'false');
+  el.faceBack.setAttribute('aria-hidden', 'true');
+
+  el.startView.hidden = true;
+  el.cardView.hidden = false;
+  el.scene.classList.remove('dealing');
+  void el.scene.offsetWidth;
+  el.scene.classList.add('dealing');
+  renderStats();
+  renderCollectBtn();
+  try { el.card.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+}
+
+function toggleFlip() {
+  if (!state.current) return;
+  state.flipped = !state.flipped;
+  el.card.classList.toggle('flipped', state.flipped);
+  el.faceFront.setAttribute('aria-hidden', String(state.flipped));
+  el.faceBack.setAttribute('aria-hidden', String(!state.flipped));
+  renderCollectBtn();
+}
+
+function renderCollectBtn() {
+  const w = state.current;
+  const b = el.btnCollect;
+  b.classList.toggle('is-off', !(w && state.flipped));
+  if (!w) return;
+  const on = collected.has(w.id);
+  b.setAttribute('aria-pressed', String(on));
+  el.collectLabel.textContent = on ? '已收錄・點擊取消' : '收集到不熟悉單字';
+  el.bmIcon.setAttribute('fill', on ? 'currentColor' : 'none');
+}
+
+function toggleCollect() {
+  const w = state.current;
+  if (!w || !state.flipped) return;
+  if (collected.has(w.id)) collected.delete(w.id); else collected.add(w.id);
+  saveCollected();
+  renderCollectBtn();
+  renderStats();
+  renderCount();
+  if (!el.modal.hidden) renderModal();
+}
+
+/* ---------- 發音 ---------- */
+const canSpeak = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+if (!canSpeak) el.btnSpeak.hidden = true;
+function speak(text) {
+  if (!canSpeak) return;
+  try {
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'en-US';
+    u.rate = 0.9;
+    window.speechSynthesis.speak(u);
+  } catch (e) { /* ignore */ }
+}
+
+/* ---------- 不熟悉單字清單 ---------- */
+let lastFocus = null;
+let clearTimer = null;
+function resetClearBtn() {
+  clearTimeout(clearTimer);
+  el.btnClear.textContent = '清除全部';
+}
+function renderModal() {
+  const list = collectedWords();
+  el.modalSub.textContent = list.length ? '共 ' + list.length + ' 字，存在這個瀏覽器裡。' : '';
+  el.btnReview.disabled = !list.length;
+  el.btnClear.disabled = !list.length;
+  el.storageWarn.hidden = storageOk;
+  el.collList.textContent = '';
+  if (!list.length) {
+    const li = document.createElement('li');
+    li.className = 'notice';
+    li.textContent = '還沒有收錄。翻開卡片後按「收集到不熟悉單字」，就會出現在這裡。';
+    el.collList.append(li);
+    return;
+  }
+  list.forEach(w => {
+    const li = document.createElement('li');
+    li.className = 'coll-item';
+    const left = document.createElement('div');
+    left.className = 'min-w-0';
+    const wd = document.createElement('div');
+    wd.className = 'w';
+    wd.textContent = w.word;
+    const pos = document.createElement('i');
+    pos.textContent = w.pos;
+    wd.append(pos);
+    const m = document.createElement('div');
+    m.className = 'm';
+    m.textContent = w.meaning;
+    left.append(wd, m);
+    const rm = document.createElement('button');
+    rm.type = 'button';
+    rm.className = 'btn btn-sm';
+    rm.textContent = '移除';
+    rm.dataset.remove = w.id;
+    rm.setAttribute('aria-label', '移除 ' + w.word);
+    li.append(left, rm);
+    el.collList.append(li);
+  });
+}
+function openModal() {
+  lastFocus = document.activeElement;
+  resetClearBtn();
+  renderModal();
+  el.modal.hidden = false;
+  $('#btnCloseModal').focus();
+}
+function closeModal() {
+  el.modal.hidden = true;
+  resetClearBtn();
+  if (lastFocus && lastFocus.focus) { try { lastFocus.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+}
+
+/* ---------- 主題 ---------- */
+const root = document.documentElement;
+function effectiveTheme() {
+  const a = root.getAttribute('data-theme');
+  if (a === 'dark' || a === 'light') return a;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+function renderThemeIcon() {
+  const dark = effectiveTheme() === 'dark';
+  $('#iconMoon').hidden = dark;
+  $('#iconSun').hidden = !dark;
+  $('#btnTheme').setAttribute('aria-label', dark ? '切換為淺色模式' : '切換為深色模式');
+}
+function applyStoredTheme() {
+  try {
+    const t = localStorage.getItem(LS_THEME);
+    if (t === 'dark' || t === 'light') root.setAttribute('data-theme', t);
+  } catch (e) { /* ignore */ }
+  renderThemeIcon();
+}
+
+/* ---------- 事件 ---------- */
+$('#btnTheme').addEventListener('click', () => {
+  const next = effectiveTheme() === 'dark' ? 'light' : 'dark';
+  root.setAttribute('data-theme', next);
+  try { localStorage.setItem(LS_THEME, next); } catch (e) { /* ignore */ }
+  renderThemeIcon();
+});
+try {
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderThemeIcon);
+} catch (e) { /* ignore */ }
+
+$('#modeSeg').addEventListener('click', e => {
+  const b = e.target.closest('button[data-mode]');
+  if (!b) return;
+  state.mode = b.dataset.mode;
+  if (e.detail > 0) b.blur();
+  refreshUI();
+});
+$('#poolSeg').addEventListener('click', e => {
+  const b = e.target.closest('button[data-pool]');
+  if (!b) return;
+  state.pool = b.dataset.pool;
+  if (e.detail > 0) b.blur();
+  el.emptyMsg.hidden = true;
+  refreshUI();
+});
+el.filterBody.addEventListener('click', e => {
+  const b = e.target.closest('button.chip');
+  if (!b) return;
+  const d = b.dataset;
+  if (d.all === 'level') state.levels.clear();
+  else if (d.level) {
+    const l = Number(d.level);
+    if (state.levels.has(l)) state.levels.delete(l); else state.levels.add(l);
+    if (state.levels.size === 6) state.levels.clear();
+  } else if (d.prefix) state.prefix = state.prefix === d.prefix ? null : d.prefix;
+  else if (d.letter) state.letter = state.letter === d.letter ? null : d.letter;
+  if (e.detail > 0) b.blur();
+  el.emptyMsg.hidden = true;
+  refreshUI();
+});
+
+$('#btnStart').addEventListener('click', draw);
+$('#btnNext').addEventListener('click', draw);
+el.card.addEventListener('click', toggleFlip);
+el.btnSpeak.addEventListener('click', e => {
+  e.stopPropagation();
+  if (state.current) speak(state.current.word);
+});
+el.btnCollect.addEventListener('click', toggleCollect);
+
+$('#btnCollection').addEventListener('click', openModal);
+$('#btnCloseModal').addEventListener('click', closeModal);
+el.modal.addEventListener('click', e => { if (e.target === el.modal) closeModal(); });
+el.collList.addEventListener('click', e => {
+  const b = e.target.closest('button[data-remove]');
+  if (!b) return;
+  collected.delete(Number(b.dataset.remove));
+  saveCollected();
+  renderModal();
+  renderCount();
+  renderStats();
+  renderCollectBtn();
+});
+el.btnClear.addEventListener('click', () => {
+  if (el.btnClear.dataset.armed === '1') {
+    el.btnClear.dataset.armed = '';
+    collected = new Set();
+    saveCollected();
+    resetClearBtn();
+    renderModal();
+    renderCount();
+    renderStats();
+    renderCollectBtn();
+    return;
+  }
+  el.btnClear.dataset.armed = '1';
+  el.btnClear.textContent = '再按一次確認清除';
+  clearTimeout(clearTimer);
+  clearTimer = setTimeout(() => { el.btnClear.dataset.armed = ''; resetClearBtn(); }, 4000);
+});
+el.btnReview.addEventListener('click', () => {
+  // 複習時一併取消篩選，讓所有收錄的單字都能被抽到
+  state.pool = 'unfamiliar';
+  state.mode = 'level';
+  state.levels.clear();
+  state.prefix = null;
+  state.letter = null;
+  closeModal();
+  refreshUI();
+  draw();
+});
+
+document.addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (!el.modal.hidden) {
+    if (e.key === 'Escape') closeModal();
+    return;
+  }
+  const t = e.target;
+  const tag = t && t.tagName;
+  const onCard = t === el.card;
+  if (!onCard && (tag === 'BUTTON' || tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'A' || (t && t.isContentEditable))) return;
+  if (e.key === ' ' || e.code === 'Space') {
+    if (!state.current) return;
+    e.preventDefault();
+    if (!e.repeat) toggleFlip();
+  } else if (e.key === 'Enter' || e.key === 'ArrowRight') {
+    if (!state.current && e.key === 'ArrowRight') return;
+    e.preventDefault();
+    if (!e.repeat) draw();
+  }
+});
+
+/* ---------- 啟動 ---------- */
+function showLoading() {
+  el.status.innerHTML = '<div class="spinner" aria-hidden="true"></div>載入單字中…';
+  el.main.hidden = true;
+}
+function showError(err) {
+  el.status.textContent = '';
+  const box = document.createElement('div');
+  box.className = 'panel';
+  box.style.textAlign = 'left';
+  const h = document.createElement('p');
+  h.style.cssText = 'margin:0 0 .4rem;font-weight:600;color:var(--danger);';
+  h.textContent = '單字資料載入失敗';
+  const p = document.createElement('p');
+  p.style.cssText = 'margin:0 0 .9rem;color:var(--fg);';
+  p.textContent = (err && err.message) ? err.message : '發生未知錯誤。';
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'btn btn-primary btn-sm';
+  b.textContent = '重新載入';
+  b.addEventListener('click', init);
+  box.append(h, p, b);
+  el.status.append(box);
+  el.main.hidden = true;
+}
+
+async function init() {
+  showLoading();
+  try {
+    const { words, skipped } = await loadWords();
+    state.words = words;
+    buildIndex();
+    el.status.textContent = '';
+    el.main.hidden = false;
+    el.dataNote.hidden = false;
+    if (!USE_EXTERNAL_JSON) el.dataNote.textContent = '目前為內建示範資料（' + words.length + ' 字）。';
+    else if (skipped) el.dataNote.textContent = '已載入 ' + words.length + ' 字，略過 ' + skipped + ' 筆格式不完整的資料。';
+    else el.dataNote.hidden = true;
+    refreshUI();
+  } catch (err) {
+    showError(err);
+  }
+}
+
+applyStoredTheme();
+loadCollected();
+init();
+</script>
+</body>
+</html>
